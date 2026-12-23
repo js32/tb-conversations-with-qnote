@@ -31,7 +31,7 @@
           },
           {
             "name": "imipConfirmProcessInvitation",
-            "type": "number",
+            "type": "string",
             "description": "The message to confirm process invitiation."
           },
           {
@@ -41,7 +41,7 @@
           },
           {
             "name": "imipBarCounterErrorText",
-            "type": "number",
+            "type": "string",
             "description": "The message to confirm process invitiation."
           },
           {

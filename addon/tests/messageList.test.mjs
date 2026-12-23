@@ -98,6 +98,22 @@ describe("MessageList", () => {
     assert.equal(renderSpy.mock.calls.length, 1);
   });
 
+  it("only offers to unmark junk when there is a single message", async () => {
+    let show = (count) =>
+      dispatch(
+        messageActions.replaceConversation({
+          messages: Array.from({ length: count }, (_, i) =>
+            createMessage(i + 1, i, { expanded: true, isJunk: true })
+          ),
+        })
+      );
+
+    await show(1);
+    assert.equal(document.querySelectorAll(".junkBar").length, 1);
+    await show(2);
+    assert.equal(document.querySelectorAll(".junkBar").length, 0);
+  });
+
   it("gets late attachments once for every message in each conversation", async (t) => {
     let pending = [];
     let spy = t.mock.method(

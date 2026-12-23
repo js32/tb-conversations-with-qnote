@@ -92,8 +92,7 @@ function getQNoteFolderPath() {
  * Reads the QNote file for a message from the configured folder.
  *
  * @param {string} headerMessageId
- *   The Message-ID header value; must already be validated against path
- *   separators and "..".
+ *   The Message-ID header value. This may contain path separators.
  * @returns {Promise<string|null>}
  *   The note text, or null if there is none.
  */
@@ -207,6 +206,23 @@ function getWinBrowserFromIds(context, winId, tabId) {
     msgBrowser:
       tabObject.nativeTab.chromeBrowser.contentWindow.multiMessageBrowser,
   };
+}
+
+/**
+ * Gets the browsing context to use for saving attachments. There is no tab when
+ * the conversation is displayed in a standalone window.
+ *
+ * @param {object} context
+ * @param {number} winId
+ * @param {number} [tabId]
+ */
+function getSaveBrowsingContext(context, winId, tabId) {
+  if (!tabId) {
+    return getWinBrowserFromIds(context, winId).msgBrowser.browsingContext;
+  }
+  let { nativeTab } = context.extension.tabManager.get(tabId);
+  return (nativeTab.chromeBrowser ?? nativeTab.browser).contentWindow
+    .browsingContext;
 }
 
 /* exported conversations */
@@ -326,14 +342,6 @@ var conversations = class extends ExtensionCommon.ExtensionAPI {
 
             const headerMessageId = msgHdr.messageId;
             if (!headerMessageId) {
-              return null;
-            }
-
-            if (/[/\\]|\.\./.test(headerMessageId)) {
-              console.warn(
-                "QNote API: Rejecting headerMessageId with path separators or '..':",
-                headerMessageId
-              );
               return null;
             }
 
@@ -604,10 +612,7 @@ var conversations = class extends ExtensionCommon.ExtensionAPI {
               messageUriArray
             );
           } else {
-            let tabObject = context.extension.tabManager.get(tabId);
-            let contentWin = (
-              tabObject.nativeTab.chromeBrowser ?? tabObject.nativeTab.browser
-            ).contentWindow;
+            let browsingContext = getSaveBrowsingContext(context, winId, tabId);
 
             let allAttachments = await findAllAttachments(msgHdr, partNames);
             let finalAttachmentInfo = [];
@@ -630,7 +635,7 @@ var conversations = class extends ExtensionCommon.ExtensionAPI {
             }
             lazy.AttachmentInfo.saveAttachments(
               finalAttachmentInfo,
-              contentWin.browsingContext
+              browsingContext
             );
           }
         },
@@ -638,18 +643,9 @@ var conversations = class extends ExtensionCommon.ExtensionAPI {
           let msgHdr = context.extension.messageManager.get(msgId);
           let attachment = await findAttachment(msgHdr, partName);
 
-          let tabObject = tabId && context.extension.tabManager.get(tabId);
-          let browsingContext;
-          if (tabObject) {
-            browsingContext = (
-              tabObject.nativeTab.chromeBrowser ?? tabObject.nativeTab.browser
-            ).contentWindow.browsingContext;
-          } else {
-            browsingContext = getWinBrowserFromIds(context, winId).msgBrowser
-              .browsingContext;
-          }
-
-          getAttachmentInfo(msgHdr, attachment).save(browsingContext);
+          getAttachmentInfo(msgHdr, attachment).save(
+            getSaveBrowsingContext(context, winId, tabId)
+          );
         },
         async detachAttachment({ winId, tabId, msgId, partName }) {
           let { win } = getWinBrowserFromIds(context, winId, tabId);
@@ -703,6 +699,7 @@ var conversations = class extends ExtensionCommon.ExtensionAPI {
 
               /** @ignore*/
               onStopRequest(aRequest, aStatusCode) {
+                chunks.push(decoder.decode());
                 let data = chunks.join("");
                 if (!plainText) {
                   resolve(data);
@@ -745,12 +742,9 @@ var conversations = class extends ExtensionCommon.ExtensionAPI {
                 // Now each character of the string is actually to be understood as a byte
                 //  of a UTF-8 string.
                 // So charCodeAt is what we want here...
-                let array = [];
-                for (let i = 0; i < data.length; ++i) {
-                  array[i] = data.charCodeAt(i);
-                }
-                // Yay, good to go!
-                chunks.push(decoder.decode(Uint8Array.from(array)));
+                let bytes = Uint8Array.from(data, (c) => c.charCodeAt(0));
+                // A character may be split across two chunks, hence `stream`.
+                chunks.push(decoder.decode(bytes, { stream: true }));
               },
 
               QueryInterface: ChromeUtils.generateQI([

@@ -42,7 +42,11 @@ declare namespace browser {
       winId: number,
       tabId: number,
       msgId: number,
-      action: string
+      action: string,
+      imipConfirmProcessInvitation: string,
+      imipConfirmProcessInvitationTitle: string,
+      imipBarCounterErrorText: string,
+      imipBarCounterPreviousVersionText: string
     ): Promise<void>;
 
     export function messageUnloaded(

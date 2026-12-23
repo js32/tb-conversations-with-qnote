@@ -343,14 +343,10 @@ export class MessageIFrame extends React.Component {
       );
       this.#addedRemoteContentListener = true;
       if (window.browsingContext) {
-        // We don't apply the click listener when in a tab as Thunderbird's
-        // click handling already manages that.
-        if (!this.props.isInTab || this.props.isStandalone) {
-          window.browsingContext.embedderElement.addEventListener(
-            "click",
-            this.onClickIframe
-          );
-        }
+        window.browsingContext.embedderElement.addEventListener(
+          "click",
+          this.onClickIframe
+        );
 
         window.browsingContext.embedderElement.addEventListener(
           "DOMContentLoaded",
@@ -517,6 +513,10 @@ export class MessageIFrame extends React.Component {
     // most of them suck.
     Quoting.normalizeBlockquotes(iframe.contentDocument);
 
+    // Only wait for the DOM to be rendered once. If a quote doesn't have a
+    // height after that, it is not going to get one, and waiting for each of
+    // them would delay displaying the message.
+    let mayWait = true;
     const getQuoteLength = async (node) => {
       function heightFromStyle(style) {
         return parseInt(style.height) / (parseInt(style.fontSize) * 1.5);
@@ -524,6 +524,9 @@ export class MessageIFrame extends React.Component {
 
       try {
         const style = iframe.contentWindow.getComputedStyle(node);
+        if (!mayWait || style.display == "none") {
+          return heightFromStyle(style);
+        }
         // If the computed height returned by `getQuoteLength` is NaN,
         // that means the DOM hasn't had a chance to render it, and so it's
         // size cannot be computed. In this case, we set a timeout to let
@@ -533,11 +536,13 @@ export class MessageIFrame extends React.Component {
           () => heightFromStyle(style),
           (val) => val && !Number.isNaN(val)
         );
-        this._waitingForDom = false;
         return height;
       } catch {
         // message arrived and window is not displayed, arg,
         // cannot get the computed style, BAD
+        mayWait = false;
+      } finally {
+        this._waitingForDom = false;
       }
       return undefined;
     };
@@ -683,6 +688,16 @@ export class MessageIFrame extends React.Component {
   onClickIframe(event) {
     // Only take clicks for this particular iframe.
     if (event.target.ownerDocument.URL != this.iframe.contentDocument.URL) {
+      return;
+    }
+    // When in a tab, Thunderbird versions which still have `contentAreaClick`
+    // already manage the click for us.
+    if (
+      this.props.isInTab &&
+      !this.props.isStandalone &&
+      // @ts-ignore
+      window.browsingContext?.topChromeWindow?.contentAreaClick
+    ) {
       return;
     }
     this.props.dispatch(

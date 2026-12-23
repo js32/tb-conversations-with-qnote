@@ -46,7 +46,9 @@ async function isPhishing(iframe, msg) {
   // should warn the user.
   if (
     !iframe.contentWindow.document.querySelectorAll("form[action]").length ||
-    !browser.conversations.getCorePref("mail.phishing.detection.enabled")
+    !(await browser.conversations.getCorePref(
+      "mail.phishing.detection.enabled"
+    ))
   ) {
     return false;
   }
