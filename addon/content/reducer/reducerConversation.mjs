@@ -56,6 +56,7 @@ window.addEventListener(
 );
 
 async function handleShowDetails(messages, state, dispatch, updateFn) {
+  let conversationId = currentId;
   let defaultShowing = state.summary.defaultDetailsShowing;
   for (let msg of messages) {
     msg.detailsShowing = defaultShowing;
@@ -65,6 +66,9 @@ async function handleShowDetails(messages, state, dispatch, updateFn) {
 
   if (defaultShowing) {
     for (let msg of messages) {
+      if (conversationId != currentId) {
+        return;
+      }
       await dispatch(
         messageActions.showMsgDetails({
           id: msg.id,
@@ -147,6 +151,9 @@ export const conversationActions = {
   displayConversationMsgs({ msgs, initialSet, loadingStartedTime }) {
     return async (dispatch, getState) => {
       let currentState = getState();
+      // Gathering the details is asynchronous. If a different conversation is
+      // selected in the meantime, then these messages must not be displayed.
+      let conversationId = currentId;
       await handleShowDetails(msgs, currentState, dispatch, async () => {
         let phase2StartTime = Date.now();
         let messages = msgs
@@ -191,6 +198,10 @@ export const conversationActions = {
         // fields. We need to fill them in ourselves.
         await mergeContactDetails(enrichedMsgs);
 
+        if (conversationId != currentId) {
+          return;
+        }
+
         summary.loading = false;
         summary.subject = enrichedMsgs[enrichedMsgs.length - 1]?.subject;
 
@@ -219,6 +230,9 @@ export const conversationActions = {
             tabId: currentState.summary.tabId,
           });
         }
+        if (conversationId != currentId) {
+          return;
+        }
         await dispatch(controllerActions.maybeSetMarkAsRead());
 
         // Set this off, but don't wait for it.
@@ -229,6 +243,7 @@ export const conversationActions = {
   addConversationMsgs({ msgs }) {
     return async (dispatch, getState) => {
       let currentState = getState();
+      let conversationId = currentId;
 
       if (currentState.summary.prefs.loggingEnabled) {
         console.log(
@@ -276,6 +291,10 @@ export const conversationActions = {
       // The messages inside `msgData` don't come with filled in `to`/`from`/ect. fields.
       // We need to fill them in ourselves.
       await mergeContactDetails(enrichedMsgs);
+
+      if (conversationId != currentId) {
+        return;
+      }
 
       await dispatch(
         messageActions.addMessages({

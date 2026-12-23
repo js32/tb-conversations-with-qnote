@@ -20,17 +20,20 @@ function _MessageList({ dispatch, messages, summary }) {
   // call. The actual ref is stored in `React.useRef().current`
   const { current: childRefs } = React.useRef([]);
 
-  function setRef(index, ref) {
-    childRefs[index] = ref;
-  }
-
-  function advanceMessage(index, step) {
-    const ref = childRefs[index + step];
-    if (!ref) {
-      return;
-    }
-    ref.focus();
-  }
+  // These need to be stable across renders, otherwise every message would be
+  // re-rendered whenever anything in the store changes.
+  const setRef = React.useCallback(
+    (index, ref) => {
+      childRefs[index] = ref;
+    },
+    [childRefs]
+  );
+  const advanceMessage = React.useCallback(
+    (index, step) => {
+      childRefs[index + step]?.focus();
+    },
+    [childRefs]
+  );
 
   return React.createElement(
     "ul",
@@ -47,7 +50,9 @@ function _MessageList({ dispatch, messages, summary }) {
           dispatch,
           displayingMultipleMsgs: !!messages.length,
           hideQuickReply: summary.prefs.hideQuickReply,
-          iframesLoading: summary.iframesLoading,
+          // Only pass if there are any loading, so that messages don't re-render
+          // each time the count changes.
+          iframesLoading: summary.iframesLoading > 0,
           index,
           isInTab: summary.isInTab,
           isLastMessage: index == messages.msgData.length - 1,
@@ -55,12 +60,8 @@ function _MessageList({ dispatch, messages, summary }) {
           message,
           tenPxFactor: summary.tenPxFactor,
           prefs: summary.prefs,
-          advanceMessage: (step = 1) => {
-            advanceMessage(index, step);
-          },
-          setRef: (ref) => {
-            setRef(index, ref);
-          },
+          advanceMessage,
+          setRef,
           tabId: summary.tabId,
           winId: summary.windowId,
         })

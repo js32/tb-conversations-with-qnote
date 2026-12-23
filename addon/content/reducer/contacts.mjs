@@ -211,30 +211,42 @@ class ContactMapContainer {
       return this.#queue.get(contactId).promise;
     }
 
-    let promise = browser.contacts.getPhoto(contactId).then((file) => {
-      let url = file ? URL.createObjectURL(file) : null;
-      this.#loaded.set(contactId, url);
-      this.#loading.delete(contactId);
-
-      if (this.#queue.size) {
-        let [queuedContactId, queuedPromise] = this.#queue
-          .entries()
-          .next().value;
-        this.#queue.delete(queuedContactId);
-        queuedPromise.resolve(this.get(queuedContactId));
-      }
-      return url;
-    }, console.error);
-
+    let promise = this.#load(contactId);
     this.#loading.set(contactId, promise);
 
     return promise;
   }
 
+  /**
+   * Loads the image for the contact id, and then starts the next queued load.
+   *
+   * @param {string} contactId
+   * @returns {Promise<string | null>}
+   */
+  async #load(contactId) {
+    let url = null;
+    try {
+      let file = await browser.contacts.getPhoto(contactId);
+      url = file ? URL.createObjectURL(file) : null;
+      this.#loaded.set(contactId, url);
+    } catch (ex) {
+      console.error(ex);
+    }
+
+    // This must also happen on failure, otherwise the queue would get stuck.
+    this.#loading.delete(contactId);
+    if (this.#queue.size) {
+      let [queuedContactId, queuedPromise] = this.#queue.entries().next().value;
+      this.#queue.delete(queuedContactId);
+      queuedPromise.resolve(this.get(queuedContactId));
+    }
+    return url;
+  }
+
   /** @type {Map<string, string>} */
   #loaded = new Map();
 
-  /** @type {Map<string, Promise<string | void>>} */
+  /** @type {Map<string, Promise<string | null>>} */
   #loading = new Map();
 
   // eslint-disable-next-line jsdoc/no-undefined-types
@@ -250,7 +262,14 @@ let contactMap = new ContactMapContainer();
  * @param {object} dispatch
  */
 export function getContactPhoto(msgId, contactId, dispatch) {
+  if (!contactId) {
+    // Not in the address book, so there's no photo.
+    return;
+  }
   contactMap.get(contactId).then((url) => {
+    if (!url) {
+      return;
+    }
     dispatch(
       messageActions.addContactPhoto({
         id: msgId,
@@ -273,14 +292,6 @@ export async function getContactPhotos(enrichedMsgs, dispatch) {
       continue;
     }
 
-    contactMap.get(from.contactId).then((url) => {
-      dispatch(
-        messageActions.addContactPhoto({
-          id: msg.id,
-          contactId: msg.from.contactId,
-          url,
-        })
-      );
-    }, console.error);
+    getContactPhoto(msg.id, from.contactId, dispatch);
   }
 }

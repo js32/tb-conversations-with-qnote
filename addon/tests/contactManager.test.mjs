@@ -113,6 +113,27 @@ describe("Test ContactManager", () => {
     assert.equal(spy.mock.calls.length, 2);
   });
 
+  it("should cache contacts whose address book entry has upper case letters", async () => {
+    let node = {
+      id: "135246",
+      type: "contact",
+      properties: { PrimaryEmail: "Id4@Example.com" },
+    };
+    spy.mock.mockImplementation(async () => [node]);
+
+    let contact = await contactManager.get("id4@example.com");
+    assert.equal(contact.contactId, "135246");
+    assert.equal(contact.identityId, "id4");
+
+    await contactManager.get("ID4@example.com");
+    assert.equal(spy.mock.calls.length, 1);
+
+    // Updating the contact should clear it from the cache.
+    contactManager._contactUpdated(node);
+    await contactManager.get("id4@example.com");
+    assert.equal(spy.mock.calls.length, 2);
+  });
+
   it("should only fetch a contact once if a fetch is already in progress", async () => {
     let { promise, resolve } = Promise.withResolvers();
     spy.mock.mockImplementation(() => promise);

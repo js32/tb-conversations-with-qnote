@@ -79,7 +79,10 @@ var convMsgWindow = class extends ExtensionCommon.ExtensionAPI {
         async openNewWindow(url, params) {
           const win = getWindowFromId();
           const args = { params };
-          let features = "chrome,resizable,titlebar,minimizable";
+          // `openDialog` creates a dialog by default, which stays on top of the
+          // main window and can't be minimized on some platforms. Ask for a
+          // normal window, the same as Thunderbird's own message window.
+          let features = "all,chrome,dialog=no";
           win.openDialog(url, "_blank", features, args);
         },
         async print(winId, iframeId) {
