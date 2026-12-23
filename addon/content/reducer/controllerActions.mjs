@@ -174,6 +174,12 @@ export const controllerActions = {
               "mailnews.mark_message_read.delay.interval"
             )) * 1000;
         }
+        // The selection may have changed whilst getting the preferences.
+        if (
+          getState().conversation?.currentId != state.conversation?.currentId
+        ) {
+          return;
+        }
         markAsReadTimer = setTimeout(async function () {
           markAsReadTimer = null;
 

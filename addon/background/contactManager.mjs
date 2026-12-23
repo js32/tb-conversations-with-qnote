@@ -269,11 +269,11 @@ export class ContactManager {
       }
 
       if (card.PrimaryEmail) {
-        emails.push(card.PrimaryEmail);
+        emails.push(card.PrimaryEmail.toLocaleLowerCase());
         emailAddressForColor = card.PrimaryEmail;
       }
       if (card.SecondEmail) {
-        emails.push(card.SecondEmail);
+        emails.push(card.SecondEmail.toLocaleLowerCase());
       }
       if (card.PhotoURI) {
         photoURI = card.PhotoURI;
@@ -343,8 +343,8 @@ export class ContactManager {
    *   The added contact.
    */
   _contactCreated(node) {
-    this._cache.delete(node.properties.PrimaryEmail);
-    this._cache.delete(node.properties.SecondEmail);
+    this._cache.delete(node.properties.PrimaryEmail?.toLocaleLowerCase());
+    this._cache.delete(node.properties.SecondEmail?.toLocaleLowerCase());
   }
 
   /**
@@ -354,8 +354,8 @@ export class ContactManager {
    *   The updated contact.
    */
   _contactUpdated(node) {
-    this._cache.delete(node.properties.PrimaryEmail);
-    this._cache.delete(node.properties.SecondEmail);
+    this._cache.delete(node.properties.PrimaryEmail?.toLocaleLowerCase());
+    this._cache.delete(node.properties.SecondEmail?.toLocaleLowerCase());
   }
 
   /**

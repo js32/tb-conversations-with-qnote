@@ -176,6 +176,11 @@ export const summaryActions = {
         dispatch(summarySlice.actions.decIframesLoading());
       }
 
+      if (!iframe) {
+        // The message was removed before it finished loading.
+        return;
+      }
+
       let state = getState();
       let msg = state.messages.msgData.find((m) => m.id == id);
 

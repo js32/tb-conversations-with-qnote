@@ -99,6 +99,7 @@ export class Message extends React.PureComponent {
     } else if (!this.props.message.expanded || this.props.message.read) {
       this.removeScrollListener();
     }
+    this.checkLateAttachments();
     if (!this.props.message.scrollTo) {
       return;
     }
@@ -112,6 +113,10 @@ export class Message extends React.PureComponent {
       // conversation-in-tab view to scroll properly.
       setTimeout(() => {
         window.requestAnimationFrame(() => {
+          if (!this.li) {
+            // The message has been removed in the meantime.
+            return;
+          }
           window.scrollTo(
             0,
             // The header is 44px high (yes, this is hardcoded and ugly).
@@ -131,7 +136,6 @@ export class Message extends React.PureComponent {
         });
       }, 0);
     }
-    this.checkLateAttachments();
   }
 
   componentWillUnmount() {
@@ -139,16 +143,22 @@ export class Message extends React.PureComponent {
   }
 
   checkLateAttachments() {
-    if (
-      this.props.message.expanded &&
-      this.props.message.needsLateAttachments
-    ) {
-      this.props.dispatch(
-        messageActions.getLateAttachments({
-          id: this.props.message.id,
-        })
-      );
+    const { expanded, id, needsLateAttachments } = this.props.message;
+    // This is called for every update, so avoid requesting the attachments
+    // again whilst we're still waiting for them.
+    if (!expanded || !needsLateAttachments || this._lateAttachmentsId == id) {
+      return;
     }
+    this._lateAttachmentsId = id;
+    Promise.resolve(
+      this.props.dispatch(messageActions.getLateAttachments({ id }))
+    )
+      .catch(console.error)
+      .finally(() => {
+        if (this._lateAttachmentsId == id) {
+          this._lateAttachmentsId = null;
+        }
+      });
   }
 
   removeScrollListener() {
@@ -276,11 +286,11 @@ export class Message extends React.PureComponent {
         stopEvent();
         break;
       case "f":
-        this.props.advanceMessage(1);
+        this.props.advanceMessage(this.props.index, 1);
         stopEvent();
         break;
       case "b":
-        this.props.advanceMessage(-1);
+        this.props.advanceMessage(this.props.index, -1);
         stopEvent();
         break;
       default:
@@ -324,7 +334,7 @@ export class Message extends React.PureComponent {
         className: "message",
         ref: (li) => {
           this.li = li;
-          this.props.setRef(li);
+          this.props.setRef(this.props.index, li);
         },
         tabIndex: this.props.index + 1,
         onFocusCapture: this.onSelected,
@@ -523,7 +533,7 @@ Message.propTypes = {
   defaultFontSize: PropTypes.number.isRequired,
   dispatch: PropTypes.func.isRequired,
   displayingMultipleMsgs: PropTypes.bool.isRequired,
-  iframesLoading: PropTypes.number.isRequired,
+  iframesLoading: PropTypes.bool.isRequired,
   index: PropTypes.number.isRequired,
   isInTab: PropTypes.bool.isRequired,
   isLastMessage: PropTypes.bool.isRequired,
