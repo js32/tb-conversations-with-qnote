@@ -148,6 +148,8 @@ a img {
 
 :host([wrap]) .subject {
   height: auto;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
   -webkit-line-clamp: 5;
   /* line-clamp is not yet supported in Thunderbird (bug 1540681) */
   line-clamp: 5;
