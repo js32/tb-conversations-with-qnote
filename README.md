@@ -19,6 +19,14 @@ This version adds QNote integration, allowing you to see your QNote notes direct
 2. Install in Thunderbird via Add-ons → Install Add-on From File
 3. Configure the QNote folder path in preferences
 
+### Updating from 4.6.2 or earlier
+
+Later versions have their own add-on ID, so that they are not replaced by updates of the original Thunderbird Conversations. Thunderbird therefore treats them as a different add-on:
+
+1. Note your settings, they are not carried over
+2. Remove the old version (or the original Thunderbird Conversations), as both must not be active at the same time
+3. Install the new version and set your preferences again
+
 ## Configuration
 
 1. Open Thunderbird Conversations preferences

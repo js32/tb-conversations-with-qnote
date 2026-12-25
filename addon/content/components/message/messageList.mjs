@@ -48,7 +48,7 @@ function _MessageList({ dispatch, messages, summary }) {
           darkReaderEnabled: summary.darkReaderEnabled,
           defaultFontSize: summary.defaultFontSize,
           dispatch,
-          displayingMultipleMsgs: !!messages.length,
+          displayingMultipleMsgs: messages.msgData.length > 1,
           hideQuickReply: summary.prefs.hideQuickReply,
           // Only pass if there are any loading, so that messages don't re-render
           // each time the count changes.

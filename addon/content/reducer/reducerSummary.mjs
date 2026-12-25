@@ -15,6 +15,7 @@ export const initialSummary = {
   iframesLoading: 0,
   isInTab: false,
   isStandalone: false,
+  isVerticalLayout: false,
   // TODO: What is loading used for?
   loading: true,
   messageNotFound: false,
@@ -45,7 +46,9 @@ async function isPhishing(iframe, msg) {
   // should warn the user.
   if (
     !iframe.contentWindow.document.querySelectorAll("form[action]").length ||
-    !browser.conversations.getCorePref("mail.phishing.detection.enabled")
+    !(await browser.conversations.getCorePref(
+      "mail.phishing.detection.enabled"
+    ))
   ) {
     return false;
   }
@@ -282,8 +285,19 @@ export const summarySlice = RTK.createSlice({
       };
     },
     setConversationState(state, { payload }) {
-      const { isInTab, isStandalone, tabId, windowId } = payload;
-      return { ...state, isInTab, isStandalone, tabId, windowId };
+      const { isInTab, isStandalone, isVerticalLayout, tabId, windowId } =
+        payload;
+      return {
+        ...state,
+        isInTab,
+        isStandalone,
+        isVerticalLayout,
+        tabId,
+        windowId,
+      };
+    },
+    setVerticalLayout(state, { payload }) {
+      return { ...state, isVerticalLayout: payload.isVerticalLayout };
     },
     setDarkReaderEnabled(state, { payload }) {
       return { ...state, darkReaderEnabled: payload.darkReaderEnabled };

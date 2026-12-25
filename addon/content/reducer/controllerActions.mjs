@@ -75,10 +75,18 @@ export const controllerActions = {
         tabId = isStandalone ? null : BrowserSim.getTabId(topWin, window);
       }
 
+      let isVerticalLayout = false;
+      if (!isInTab && tabId != null) {
+        // Failing to get the layout shouldn't stop the conversation displaying.
+        let mailTab = await browser.mailTabs.get(tabId).catch(() => null);
+        isVerticalLayout = mailTab?.layout == "vertical";
+      }
+
       await dispatch(
         summaryActions.setConversationState({
           isInTab,
           isStandalone,
+          isVerticalLayout,
           tabId,
           windowId,
         })
@@ -87,28 +95,28 @@ export const controllerActions = {
       setupListeners(dispatch, getState);
       await setupUserPreferences(dispatch, getState);
 
-      const platformInfo = await browser.runtime.getPlatformInfo();
-      const defaultFontSize = await browser.conversations.getCorePref(
-        "font.size.variable.x-western"
-      );
-      const browserForegroundColor = await browser.conversations.getCorePref(
-        "browser.display.foreground_color"
-      );
-      const browserBackgroundColor = await browser.conversations.getCorePref(
-        "browser.display.background_color"
-      );
-      const defaultDetailsShowing =
-        (await browser.conversations.getCorePref("mail.show_headers")) == 2;
-      const autoMarkAsRead =
-        (await browser.conversations.getCorePref(
-          "mailnews.mark_message_read.auto"
-        )) &&
-        !(await browser.conversations.getCorePref(
-          "mailnews.mark_message_read.delay"
-        ));
-      const darkReaderEnabled = await browser.conversations.getCorePref(
-        "mail.dark-reader.enabled"
-      );
+      const getPref = (name) => browser.conversations.getCorePref(name);
+      const [
+        platformInfo,
+        defaultFontSize,
+        browserForegroundColor,
+        browserBackgroundColor,
+        showHeaders,
+        markReadAuto,
+        markReadDelay,
+        darkReaderEnabled,
+      ] = await Promise.all([
+        browser.runtime.getPlatformInfo(),
+        getPref("font.size.variable.x-western"),
+        getPref("browser.display.foreground_color"),
+        getPref("browser.display.background_color"),
+        getPref("mail.show_headers"),
+        getPref("mailnews.mark_message_read.auto"),
+        getPref("mailnews.mark_message_read.delay"),
+        getPref("mail.dark-reader.enabled"),
+      ]);
+      const defaultDetailsShowing = showHeaders == 2;
+      const autoMarkAsRead = markReadAuto && !markReadDelay;
 
       await dispatch(
         summaryActions.setSystemOptions({
@@ -150,6 +158,22 @@ export const controllerActions = {
           })
         );
       }
+    };
+  },
+
+  updateConversationLayout() {
+    return async (dispatch, getState) => {
+      const { isInTab, isStandalone, tabId } = getState().summary;
+      if (isInTab || isStandalone || tabId == null) {
+        return;
+      }
+
+      const { layout } = await browser.mailTabs.get(tabId);
+      dispatch(
+        summarySlice.actions.setVerticalLayout({
+          isVerticalLayout: layout == "vertical",
+        })
+      );
     };
   },
 
@@ -386,6 +410,12 @@ function setupListeners(dispatch, getState) {
   function invitesListener({ msgId, notification }) {
     let notificationDetails = { ...notification, buttons: [] };
 
+    if (notificationDetails.label?.startsWith("calendar.")) {
+      notificationDetails.label = browser.i18n.getMessage(
+        notificationDetails.label
+      );
+    }
+
     for (let button of notification.buttons) {
       notificationDetails.buttons.push({
         ...button,
@@ -432,6 +462,10 @@ function setupListeners(dispatch, getState) {
   let port = browser.runtime.connect({ name: "externalMessages" });
   let externalMessagesListener = onExternalMessages.bind(this, dispatch);
   port.onMessage.addListener(externalMessagesListener);
+  const layoutChangedListener = () => {
+    dispatch(controllerActions.updateConversationLayout()).catch(console.error);
+  };
+  window.addEventListener("resize", layoutChangedListener);
 
   window.addEventListener(
     "unload",
@@ -458,6 +492,7 @@ function setupListeners(dispatch, getState) {
       browser.convOpenPgp.onSMIMEReload.removeListener(smimeReloadListener);
       port.onMessage.removeListener(externalMessagesListener);
       port.disconnect();
+      window.removeEventListener("resize", layoutChangedListener);
     },
     { once: true }
   );
